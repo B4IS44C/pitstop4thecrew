@@ -5,3 +5,5 @@ header>a.button:hover,.tabs>a.button:hover{background:#bd0820;box-shadow:0 6px 2
 header>a.button:focus-visible,.tabs>a.button:focus-visible{outline:3px solid #ff8b9b;outline-offset:4px}
 .tabs{gap:12px;flex-wrap:wrap;align-items:center}.tabs>a.button{margin:0}
 @media(max-width:600px){header>a.button{width:100%;text-align:center}.tabs>a.button{flex:1 1 auto}}
+
+#state:empty,#state[hidden]{display:none}#state{background:#172536;color:#ecf1f9;border-color:#36465e;line-height:1.5}

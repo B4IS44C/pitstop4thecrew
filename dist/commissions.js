@@ -238,8 +238,16 @@ var selected = /* @__PURE__ */ new Set();
 var busy = false;
 var stamp = 0;
 var payRequest = null;
+var statusTimer;
 function status(s) {
-  $("state").textContent = s;
+  clearTimeout(statusTimer);
+  const box = $("state");
+  box.textContent = s;
+  box.hidden = !s;
+  if (s) statusTimer = setTimeout(() => {
+    box.textContent = "";
+    box.hidden = true;
+  }, 5e3);
 }
 function lock(value) {
   busy = value;
