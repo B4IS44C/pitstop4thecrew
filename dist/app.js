@@ -177,7 +177,7 @@ function initBudget(call) {
   const section = document.createElement("section");
   section.id = "presupuesto";
   section.className = "panel budget-panel";
-  section.innerHTML = `<div class="section-title"><div><p class="eyebrow">CONTROL FINANCIERO</p><h2>Presupuesto y movimientos</h2></div><span class="budget-label">Cuenta interna \xB7 CRC</span></div><p class="muted">Saldo independiente de las ventas y ganancias. Los gastos de publicidad y los pagos de comisiones se descuentan aqu\xED.</p><div class="budget-top"><div><span>Saldo del presupuesto</span><strong class="budget-balance" data-balance>\u2014</strong></div><div class="management-actions"><button type="button" class="primary" data-income>+ Ingresar</button><button type="button" data-expense>\u2212 Gastar</button><span data-ad-slot></span><button type="button" data-refresh>Actualizar</button></div></div><p role="status" data-state></p><div class="finance-filters"><label>Movimientos<select data-filter><option value="all">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option><option value="advertising">Publicidad</option><option value="commission">Comisiones</option></select></label><label>Buscar<input type="search" data-search placeholder="Motivo, responsable o vendedor"></label></div><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Registrado por</th><th>Tipo</th><th>Monto</th><th>Acciones</th></tr></thead><tbody data-list id="budget-rows"></tbody></table></div><button type="button" data-more hidden>Cargar m\xE1s movimientos</button><details class="finance-ad"><summary>Publicidad y conversi\xF3n del per\xEDodo</summary><div data-ad-content></div></details>`;
+  section.innerHTML = `<div class="section-title"><div><p class="eyebrow">CONTROL FINANCIERO</p><h2>Presupuesto y movimientos</h2></div><span class="budget-label">Cuenta interna \xB7 CRC</span></div><p class="muted">Saldo independiente de las ventas y ganancias. Los gastos de publicidad y los pagos de comisiones y salarios se descuentan aqu\xED.</p><div class="budget-top"><div><span>Saldo del presupuesto</span><strong class="budget-balance" data-balance>\u2014</strong></div><div class="management-actions"><button type="button" class="primary" data-income>+ Ingresar</button><button type="button" data-expense>\u2212 Gastar</button><span data-ad-slot></span><button type="button" data-refresh>Actualizar</button></div></div><p role="status" data-state></p><div class="finance-filters"><label>Movimientos<select data-filter><option value="all">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option><option value="advertising">Publicidad</option><option value="commission">Comisiones</option><option value="salary">Salarios</option></select></label><label>Buscar<input type="search" data-search placeholder="Motivo, responsable o vendedor"></label></div><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Registrado por</th><th>Tipo</th><th>Monto</th><th>Acciones</th></tr></thead><tbody data-list id="budget-rows"></tbody></table></div><button type="button" data-more hidden>Cargar m\xE1s movimientos</button><details class="finance-ad"><summary>Publicidad y conversi\xF3n del per\xEDodo</summary><div data-ad-content></div></details>`;
   host.append(section);
   const ad = document.querySelector(".advertising-panel");
   if (ad) {
@@ -208,15 +208,19 @@ function initBudget(call) {
     const filtered = rows2.filter((r) => !r.deletedAt && (filter === "all" || r.type === filter || r.source === filter) && [r.reason, r.recordedBy, r.payee].join(" ").toLocaleLowerCase("es").includes(search));
     for (const row of filtered) {
       const tr = document.createElement("tr");
-      for (const value of [row.day ? row.day.split("-").reverse().join("/") : new Date(row.createdAt).toLocaleDateString("es-CR", { timeZone: "America/Costa_Rica" }), row.reason, row.recordedBy || "No indicado", row.source === "commission" ? "Comisiones" : row.source === "advertising" ? "Publicidad" : row.type === "income" ? "Ingreso" : "Gasto", (row.type === "income" ? "+" : "\u2212") + money2(row.amountMinor)]) {
+      for (const value of [row.day ? row.day.split("-").reverse().join("/") : new Date(row.createdAt).toLocaleDateString("es-CR", { timeZone: "America/Costa_Rica" }), row.reason, row.recordedBy || "No indicado", row.source === "salary" ? "Salario" : row.source === "commission" ? "Comisiones" : row.source === "advertising" ? "Publicidad" : row.type === "income" ? "Ingreso" : "Gasto", (row.type === "income" ? "+" : "\u2212") + money2(row.amountMinor)]) {
         const td2 = document.createElement("td");
         td2.textContent = value;
         tr.append(td2);
       }
       tr.cells[4].className = row.type === "income" ? "finance-income" : "finance-expense";
       const actions = document.createElement("td"), edit = document.createElement("button");
-      edit.textContent = "Editar";
+      edit.textContent = row.source === "salary" ? "Ver salario" : "Editar";
       edit.onclick = () => {
+        if (row.source === "salary") {
+          location.href = "./salaries.html";
+          return;
+        }
         if (row.source === "advertising") {
           if (row.advertising) document.dispatchEvent(new CustomEvent("owner:ad-edit", { detail: row.advertising }));
           else $3("[data-state]").textContent = "Actualiza para cargar los datos de publicidad.";
