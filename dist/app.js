@@ -1,3 +1,75 @@
+// outputs/pitstop-owner/dist/profit-details.js
+function initProfitDetails() {
+  const $3 = (id) => document.getElementById(id), money2 = (n) => n == null ? "Dato incompleto" : new Intl.NumberFormat("es-CR", { style: "currency", currency: "CRC" }).format(n / 100);
+  const section = document.createElement("section");
+  section.id = "profit-details";
+  section.className = "panel";
+  section.innerHTML = '<button id="profit-back" type="button">\u2190 Volver al resumen</button><p class="eyebrow">DETALLE DE GANANCIAS \xB7 COLONES</p><h1>Ingresos y rebajos</h1><p id="profit-period"></p><p class="muted">Ventas aprobadas menos costo del repuesto, env\xEDo, salarios y comisiones pagados. Los pagos se incluyen en su fecha de pago. Los movimientos manuales del presupuesto y publicidad se mantienen separados.</p><div id="profit-totals" class="salary-comparison"></div><div class="filters"><label>Mostrar<select id="profit-filter"><option value="all">Todos los movimientos</option><option value="income">Ingresos por ventas</option><option value="cost">Costo de repuesto y env\xEDo</option><option value="payroll">Salarios y comisiones</option></select></label><label>Buscar<input id="profit-search" type="search" placeholder="Detalle, vendedor o tel\xE9fono"></label></div><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Vendedor</th><th>Cliente</th><th>Ingreso</th><th>Rebajo</th></tr></thead><tbody id="profit-rows"></tbody></table></div><p id="profit-count"></p><button id="profit-more" type="button">Ver m\xE1s</button>';
+  $3("admin-business").append(section);
+  let data, limit = 50;
+  const card = $3("gross-profit").closest("article");
+  card.tabIndex = 0;
+  card.setAttribute("role", "button");
+  card.setAttribute("aria-label", "Ver detalle de ingresos y rebajos de la ganancia");
+  card.classList.add("profit-link");
+  function open() {
+    if (!data) return;
+    $3("business-tab").click();
+    $3("admin-business").dataset.view = "profit";
+    history.replaceState(null, "", "#ganancias");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  card.onclick = open;
+  card.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      open();
+    }
+  };
+  $3("profit-back").onclick = () => {
+    $3("business-tab").click();
+    history.replaceState(null, "", location.pathname);
+  };
+  function paint() {
+    if (!data) return;
+    $3("profit-period").textContent = data.from.split("-").reverse().join("/") + " al " + data.to.split("-").reverse().join("/");
+    $3("profit-totals").replaceChildren();
+    for (const [label, value] of [["Ingresos por ventas", data.incomeMinor], ["Costos + salarios + comisiones", data.expenseMinor], ["Ganancia del per\xEDodo", data.missing ? null : data.profitMinor]]) {
+      const box = document.createElement("div"), s = document.createElement("span"), b = document.createElement("strong");
+      s.textContent = label;
+      b.textContent = money2(value);
+      box.append(s, b);
+      $3("profit-totals").append(box);
+    }
+    const term = $3("profit-search").value.trim().toLocaleLowerCase("es"), filter = $3("profit-filter").value, rows2 = data.rows.filter((r) => (filter === "all" || filter === "income" && r.type === "Venta" || filter === "cost" && r.type === "Costo de venta" || filter === "payroll" && ["Salario", "Comisi\xF3n"].includes(r.type)) && [r.description, r.seller, r.phone].join(" ").toLocaleLowerCase("es").includes(term));
+    $3("profit-rows").replaceChildren();
+    for (const r of rows2.slice(0, limit)) {
+      const tr = document.createElement("tr");
+      for (const v of [r.day.split("-").reverse().join("/"), r.type + " \xB7 " + r.description, r.seller || "\u2014", r.phone || "\u2014", r.incomeMinor === 0 ? "\u2014" : money2(r.incomeMinor), r.expenseMinor === 0 ? "\u2014" : money2(r.expenseMinor)]) {
+        const td2 = document.createElement("td");
+        td2.textContent = v;
+        tr.append(td2);
+      }
+      $3("profit-rows").append(tr);
+    }
+    $3("profit-count").textContent = Math.min(limit, rows2.length) + " de " + rows2.length + " movimientos" + (data.missing ? " \xB7 Hay importes incompletos." : "");
+    $3("profit-more").hidden = rows2.length <= limit;
+  }
+  $3("profit-filter").onchange = $3("profit-search").oninput = () => {
+    limit = 50;
+    paint();
+  };
+  $3("profit-more").onclick = () => {
+    limit += 50;
+    paint();
+  };
+  document.addEventListener("owner:profit-data", (e) => {
+    data = e.detail;
+    paint();
+    if (location.hash === "#ganancias") open();
+  });
+}
+
 // outputs/pitstop-owner/dist/daily-access-ui.js
 async function unlockCalculator(call, auth2, sdk, { endpoint = "calculatorAccess", names } = {}) {
   const panel = document.getElementById("calculator-login"), form = panel.querySelector("form"), password = panel.querySelector("input[type=password]"), remember = panel.querySelector("input[type=checkbox]"), error = panel.querySelector("[role=alert]"), button = panel.querySelector("button");
@@ -310,7 +382,7 @@ function initBudget(call) {
       confirmDelete = true;
       actionId = crypto.randomUUID();
       d("[data-delete]").textContent = "Confirmar eliminaci\xF3n";
-      d("[data-error]").textContent = "El saldo se ajustar\xE1 al eliminar este movimiento. Se solicitar\xE1 la clave exclusiva del due\xF1o.";
+      d("[data-error]").textContent = "El saldo se ajustar\xE1 al eliminar este movimiento. Se solicitar\xE1 la clave del administrador.";
     } else save("delete");
   };
   document.addEventListener("owner:budget-refresh", () => load());
@@ -550,7 +622,7 @@ function initAdminShell() {
         if (row.dataset.adaptive || row.cells.length < 2) continue;
         row.dataset.adaptive = "true";
         const cells = [...row.cells], body = row.parentElement.id;
-        let primary = body === "history-rows" || body === "seller-sales-rows" ? [2, 4] : body === "rows" ? [0, 1, 5] : body === "budget-rows" ? [1, 4] : body === "ad-rows" ? [1, 2] : body === "seller-rows" ? [0, 2] : [0, 1];
+        let primary = body === "history-rows" || body === "seller-sales-rows" ? [2, 4] : body === "rows" ? [0, 1, 5] : body === "profit-rows" ? [1, 4, 5] : body === "budget-rows" ? [1, 4] : body === "ad-rows" ? [1, 2] : body === "seller-rows" ? [0, 2] : [0, 1];
         cells.forEach((cell, i) => {
           cell.dataset.label = labels[i] || "Detalle";
           cell.classList.toggle("row-primary", primary.includes(i));
@@ -864,8 +936,8 @@ function requestChangeKey(deletion = false) {
     dialog.innerHTML = '<form><h2>Autorizar cambio</h2><p>Introduce la clave del administrador para realizar esta acci\xF3n.</p><label>Clave del administrador<input type="password" required maxlength="128" autocomplete="off" autofocus></label><div class="management-actions"><button type="button">Cancelar</button><button type="submit" class="primary">Confirmar cambio</button></div></form>';
     if (deletion) {
       dialog.querySelector("h2").textContent = "Autorizar eliminaci\xF3n";
-      dialog.querySelector("p").textContent = "Introduce la clave exclusiva del due\xF1o para eliminar este movimiento.";
-      dialog.querySelector("label").firstChild.textContent = "Clave de eliminaci\xF3n";
+      dialog.querySelector("p").textContent = "Introduce la clave del administrador para eliminar este movimiento.";
+      dialog.querySelector("label").firstChild.textContent = "Clave del administrador";
       dialog.querySelector("button[type=submit]").textContent = "Autorizar eliminaci\xF3n";
     }
     const finish = (value) => {
@@ -1784,7 +1856,7 @@ function renderAdvertising(data, currency) {
   const spend = data.metrics.advertising[currency], m = data.metrics.currencies[currency], n = data.metrics.approved;
   $("ad-total").textContent = money(spend, currency);
   $("ad-per-sale").textContent = n ? "Publicidad por venta aprobada: " + money(Math.round(spend / n), currency) : "Sin ventas aprobadas para calcular costo por venta.";
-  $("ad-balance").textContent = m.missing ? "Ganancia no disponible: hay costos o importes incompletos." : "Ganancia bruta menos publicidad: " + money(m.profit - spend, currency);
+  $("ad-balance").textContent = m.missing ? "Ganancia no disponible: hay costos o importes incompletos." : "Ganancia bruta antes de salarios y comisiones, menos publicidad: " + money(m.profit - spend, currency);
   const c = data.metrics.conversion;
   donut("ad-donut", [{ label: "Cotizaciones convertidas", value: c.approved, color: "#dd1222" }, { label: "Otras cotizaciones", value: c.total - c.approved, color: "#bec5d0" }], c.total ? (100 * c.approved / c.total).toFixed(1) + "%" : "0%", "conversi\xF3n global");
   const body = $("ad-rows");
@@ -1846,9 +1918,10 @@ function donut(id, parts, center, caption, format = String) {
 function renderMetrics(m, currency) {
   if (!m) return;
   const f = m.currencies[currency], percent = (n, total) => total ? (100 * n / total).toFixed(1) + "%" : "0%";
-  $("gross-profit").textContent = f.missing ? "Datos incompletos" : money(f.profit, currency);
+  const ledger = m.profitLedger;
+  $("gross-profit").textContent = ledger ? ledger.missing ? "Datos incompletos" : money(ledger.profitMinor, "CRC") : f.missing ? "Datos incompletos" : money(f.profit, currency);
   $("gross-cost").textContent = f.missing ? "Datos incompletos" : money(f.cost, currency);
-  $("gross-margin").textContent = f.missing ? `${f.missing} ventas necesitan revisar costos o tipo de cambio.` : `Margen bruto: ${percent(f.profit, f.revenue)} sobre ventas aprobadas`;
+  $("gross-margin").textContent = ledger ? ledger.missing ? "Revisa los importes incompletos." : "Despu\xE9s de salarios y comisiones \xB7 Ver detalle \u2197" : f.missing ? `${f.missing} ventas necesitan revisar costos o tipo de cambio.` : `Margen bruto: ${percent(f.profit, f.revenue)} sobre ventas aprobadas`;
   donut("sales-donut", [{ label: "Aprobadas", value: m.approved, color: "#dd1222" }, { label: "Pendientes", value: m.pending, color: "#e6a236" }, { label: "Canceladas", value: m.cancelled, color: "#a2a9b6" }], String(m.approved + m.pending + m.cancelled), "ventas");
   if (f.missing || f.profit < 0) {
     $("profit-donut").replaceChildren();
@@ -1856,6 +1929,12 @@ function renderMetrics(m, currency) {
     p.textContent = f.missing ? "No se puede completar la gr\xE1fica hasta revisar los datos faltantes." : "La ganancia es negativa: " + money(f.profit, currency) + ". Los costos superan las ventas.";
     $("profit-donut").append(p);
   } else donut("profit-donut", [{ label: "Ganancia bruta", value: f.profit, color: "#dd1222" }, { label: "Repuesto + env\xEDo", value: f.cost, color: "#303946" }], percent(f.profit, f.revenue), "margen bruto", (n) => money(n, currency));
+  if (ledger) {
+    document.dispatchEvent(new CustomEvent("owner:profit-data", { detail: ledger }));
+    if (ledger.missing || ledger.profitMinor < 0) {
+      $("profit-donut").textContent = ledger.missing ? "Hay importes incompletos." : "Resultado despu\xE9s de salarios y comisiones: " + money(ledger.profitMinor, "CRC");
+    } else donut("profit-donut", [{ label: "Ganancia despu\xE9s de pagos", value: ledger.profitMinor, color: "#dd1222" }, { label: "Repuesto + env\xEDo", value: ledger.costMinor, color: "#303946" }, { label: "Salarios + comisiones", value: ledger.payrollMinor, color: "#e6a236" }], percent(ledger.profitMinor, ledger.incomeMinor), "margen \xB7 CRC", (n) => money(n, "CRC"));
+  }
   const c = m.conversion;
   donut("conversion-donut", [{ label: "Venta aprobada", value: c.approved, color: "#dd1222" }, { label: "Sin venta aprobada", value: c.total - c.approved, color: "#bfc6d0" }], percent(c.approved, c.total), "conversi\xF3n");
   const colors = ["#dd1222", "#303946", "#e6a236", "#74869d", "#bb6574"];
@@ -2124,7 +2203,7 @@ async function loadHistory(reset = true) {
     $2("history-state").textContent = "La fecha inicial debe ser anterior a la final.";
     return;
   }
-  if (reset) historyFilters = { from, to, seller: $2("history-seller").value.trim() };
+  if (reset) historyFilters = { from, to, seller: $2("history-seller").value.trim(), phone: $2("history-phone").value.trim() };
   $2("more").disabled = true;
   $2("history-state").textContent = "Cargando registros\u2026";
   try {
@@ -2237,6 +2316,7 @@ $2("clear-filters").addEventListener("click", () => {
   $2("from").value = "";
   $2("to").value = "";
   $2("history-seller").value = "";
+  $2("history-phone").value = "";
   loadHistory();
 });
 $2("more").addEventListener("click", () => loadHistory(false));
@@ -2527,6 +2607,8 @@ document.getElementById("view-period-sales").onclick = () => {
   document.getElementById("from").value = overview.period.from;
   document.getElementById("to").value = overview.period.to;
   document.getElementById("history-seller").value = "";
+  document.getElementById("history-phone").value = "";
   document.getElementById("history-nav").click();
   document.getElementById("sales-tab").click();
 };
+initProfitDetails();

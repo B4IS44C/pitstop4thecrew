@@ -106,8 +106,8 @@ function requestChangeKey(deletion = false) {
     dialog.innerHTML = '<form><h2>Autorizar cambio</h2><p>Introduce la clave del administrador para realizar esta acci\xF3n.</p><label>Clave del administrador<input type="password" required maxlength="128" autocomplete="off" autofocus></label><div class="management-actions"><button type="button">Cancelar</button><button type="submit" class="primary">Confirmar cambio</button></div></form>';
     if (deletion) {
       dialog.querySelector("h2").textContent = "Autorizar eliminaci\xF3n";
-      dialog.querySelector("p").textContent = "Introduce la clave exclusiva del due\xF1o para eliminar este movimiento.";
-      dialog.querySelector("label").firstChild.textContent = "Clave de eliminaci\xF3n";
+      dialog.querySelector("p").textContent = "Introduce la clave del administrador para eliminar este movimiento.";
+      dialog.querySelector("label").firstChild.textContent = "Clave del administrador";
       dialog.querySelector("button[type=submit]").textContent = "Autorizar eliminaci\xF3n";
     }
     const finish = (value) => {
@@ -131,6 +131,13 @@ function requestChangeKey(deletion = false) {
 }
 
 // outputs/pitstop-owner/dist/salary-model.js
+function salaryRange(from, to) {
+  const valid = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "2020-01-01" && d <= "2100-12-31" && (/* @__PURE__ */ new Date(d + "T12:00:00Z")).toISOString().slice(0, 10) === d;
+  if (!valid(from) || !valid(to) || from > to) throw Error("Revisa las fechas inicial y final.");
+  const n = Math.round((Date.parse(to + "T12:00:00Z") - Date.parse(from + "T12:00:00Z")) / 864e5) + 1;
+  if (n > 366) throw Error("Selecciona un m\xE1ximo de 366 d\xEDas.");
+  return Array.from({ length: n }, (_, i) => new Date(Date.parse(from + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10));
+}
 function salaryPeriod(month, frequency, half) {
   if (!/^\d{4}-\d{2}$/.test(month || "") || month < "2020-01" || month > "2100-12" || !["month", "half"].includes(frequency) || !["1", "2"].includes(String(half))) throw Error("Per\xEDodo inv\xE1lido.");
   const [y, m] = month.split("-").map(Number);
@@ -151,7 +158,7 @@ var timer;
 var sequence = 0;
 var pending = null;
 var requestId = crypto.randomUUID();
-var input = () => ({ seller: $("seller").value, month: $("month").value, frequency: $("frequency").value, half: $("half").value, rateMinor: Math.round(Number($("rate").value) * 100), days: [...selected].sort(), recordedBy: $("manager").value });
+var input = () => ({ seller: $("seller").value, from: $("salary-from").value, to: $("salary-to").value, rateMinor: Math.round(Number($("rate").value) * 100), days: [...selected].sort(), recordedBy: $("manager").value });
 function status(s) {
   clearTimeout(timer);
   $("state").textContent = s;
@@ -167,42 +174,51 @@ function reset() {
   requestId = crypto.randomUUID();
 }
 function defaults() {
-  selected = new Set(salaryPeriod($("month").value, $("frequency").value, $("half").value).filter((d) => ![0, 6].includes((/* @__PURE__ */ new Date(d + "T12:00:00Z")).getUTCDay()) && !data.paidDays.includes(d)));
+  selected = new Set(salaryRange($("salary-from").value, $("salary-to").value).filter((d) => ![0, 6].includes((/* @__PURE__ */ new Date(d + "T12:00:00Z")).getUTCDay()) && !data.paidDays.includes(d)));
   reset();
   render();
 }
 function render() {
-  const days = salaryPeriod($("month").value, $("frequency").value, $("half").value);
-  $("half-label").hidden = $("frequency").value === "month";
+  const days = salaryRange($("salary-from").value, $("salary-to").value);
   $("calendar").replaceChildren();
-  for (const name of ["L", "M", "M", "J", "V", "S", "D"]) {
-    const el = document.createElement("span");
-    el.textContent = name;
-    $("calendar").append(el);
-  }
-  const offset = ((/* @__PURE__ */ new Date(days[0] + "T12:00:00Z")).getUTCDay() + 6) % 7;
-  for (let i = 0; i < offset; i++) $("calendar").append(document.createElement("span"));
-  for (const day of days) {
-    const b = document.createElement("button");
-    b.type = "button";
-    const paid = data.paidDays.includes(day);
-    b.textContent = Number(day.slice(-2)) + (paid ? " \u2713" : "");
-    b.disabled = paid;
-    b.setAttribute("aria-label", date(day) + (paid ? " ya pagado" : ""));
-    b.setAttribute("aria-pressed", String(selected.has(day)));
-    b.onclick = () => {
-      selected.has(day) ? selected.delete(day) : selected.add(day);
-      reset();
-      render();
-    };
-    $("calendar").append(b);
+  const groups = Map.groupBy ? Map.groupBy(days, (d) => d.slice(0, 7)) : days.reduce((m, d) => m.set(d.slice(0, 7), [...m.get(d.slice(0, 7)) || [], d]), /* @__PURE__ */ new Map());
+  for (const [month, list] of groups) {
+    const group = document.createElement("div");
+    group.className = "salary-month";
+    const title = document.createElement("strong");
+    title.className = "salary-month-title";
+    title.textContent = (/* @__PURE__ */ new Date(month + "-01T12:00:00Z")).toLocaleDateString("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
+    group.append(title);
+    for (const name of ["L", "M", "M", "J", "V", "S", "D"]) {
+      const el = document.createElement("span");
+      el.textContent = name;
+      group.append(el);
+    }
+    const offset = ((/* @__PURE__ */ new Date(list[0] + "T12:00:00Z")).getUTCDay() + 6) % 7;
+    for (let i = 0; i < offset; i++) group.append(document.createElement("span"));
+    for (const day of list) {
+      const b = document.createElement("button");
+      b.type = "button";
+      const paid = data.paidDays.includes(day);
+      b.textContent = Number(day.slice(-2)) + (paid ? " \u2713" : "");
+      b.disabled = paid;
+      b.setAttribute("aria-label", date(day) + (paid ? " ya pagado" : ""));
+      b.setAttribute("aria-pressed", String(selected.has(day)));
+      b.onclick = () => {
+        selected.has(day) ? selected.delete(day) : selected.add(day);
+        reset();
+        render();
+      };
+      group.append(b);
+    }
+    $("calendar").append(group);
   }
   const rate = input().rateMinor, total = Number.isSafeInteger(rate) && rate > 0 ? selected.size * 8 * rate : 0;
   $("breakdown").textContent = selected.size + " d\xEDas \xD7 8 horas = " + selected.size * 8 + " horas \xB7 " + money(rate || 0) + " por hora";
   $("salary-total").textContent = money(total);
   $("pay").disabled = !total || !$("manager").value;
   $("comparison").replaceChildren();
-  for (const [label, value] of [["Ganancia bruta del per\xEDodo", data.profit.missing ? "Datos incompletos" : money(data.profit.profit)], ["Salario de este c\xE1lculo", money(total)], ["Ganancia menos este salario \xB7 simulaci\xF3n", data.profit.missing ? "Datos incompletos" : money(data.profit.profit - total)]]) {
+  for (const [label, value] of [["Ganancia del per\xEDodo", data.netProfit?.missing ?? data.profit.missing ? "Datos incompletos" : money(data.netProfit?.profitMinor ?? data.profit.profit)], ["Salario de este c\xE1lculo", money(total)], ["Ganancia tras este pago \xB7 estimaci\xF3n", data.profit.missing ? "Datos incompletos" : money((data.netProfit?.profitMinor ?? data.profit.profit) - total)]]) {
     const card = document.createElement("div"), s = document.createElement("span"), b = document.createElement("strong");
     s.textContent = label;
     b.textContent = value;
@@ -218,7 +234,7 @@ function history() {
   }
   for (const row of data.rows) {
     const d = document.createElement("details"), s = document.createElement("summary"), p = document.createElement("p"), b = document.createElement("button");
-    s.textContent = new Date(row.createdAt).toLocaleDateString("es-CR", { timeZone: "America/Costa_Rica" }) + " \xB7 " + money(row.draft.amountMinor) + " \xB7 " + (row.voidedAt ? "Revertido" : "Pagado") + " \xB7 " + row.draft.month;
+    s.textContent = new Date(row.createdAt).toLocaleDateString("es-CR", { timeZone: "America/Costa_Rica" }) + " \xB7 " + money(row.draft.amountMinor) + " \xB7 " + (row.voidedAt ? "Revertido" : "Pagado") + " \xB7 " + date(row.draft.from || row.draft.days[0]) + " \u2013 " + date(row.draft.to || row.draft.days.at(-1));
     p.textContent = row.draft.days.length + " d\xEDas \xD7 8 h \xD7 " + money(row.draft.rateMinor) + " = " + money(row.draft.amountMinor) + ". Registrado por " + row.recordedBy + ". D\xEDas: " + row.draft.days.map(date).join(", ");
     d.append(s, p);
     if (!row.voidedAt) {
@@ -230,6 +246,12 @@ function history() {
   }
 }
 async function load(draft) {
+  try {
+    salaryRange($("salary-from").value, $("salary-to").value);
+  } catch (e) {
+    status(e.message);
+    return;
+  }
   const n = ++sequence;
   lock(true);
   try {
@@ -264,8 +286,8 @@ function confirmAction(payload, title, description) {
   $("salary-confirm").showModal();
 }
 $("refresh-salaries").onclick = () => load();
-for (const id of ["seller", "frequency", "month", "half"]) $(id).onchange = () => {
-  if ($("month").value) load();
+for (const id of ["seller", "salary-from", "salary-to"]) $(id).onchange = () => {
+  if ($("salary-from").value && $("salary-to").value) load();
 };
 $("weekdays").onclick = defaults;
 $("rate").oninput = () => {
@@ -303,9 +325,9 @@ $("confirm").onclick = async () => {
     $("salary-confirm").close();
     if (pending.action === "reverse") {
       $("seller").value = result.seller;
-      $("month").value = result.draft.month;
-      $("frequency").value = result.draft.frequency;
-      $("half").value = result.draft.half;
+      const period = result.draft.from ? [result.draft.from, result.draft.to] : salaryPeriod(result.draft.month, result.draft.frequency, result.draft.half);
+      $("salary-from").value = period[0];
+      $("salary-to").value = period.at(-1);
       await load(result.draft);
       status("Pago revertido. Presupuesto devuelto y c\xE1lculo recuperado.");
     } else {
@@ -335,8 +357,8 @@ async function start() {
     const team = (await secured("ownerSellers", { action: "list" })).data.allNames;
     $("seller").replaceChildren(...team.map((n) => new Option(n, n)));
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica", year: "numeric", month: "2-digit", day: "2-digit" }).format(/* @__PURE__ */ new Date());
-    $("month").value = today.slice(0, 7);
-    $("half").value = Number(today.slice(-2)) <= 15 ? "1" : "2";
+    $("salary-from").value = today.slice(0, 7) + "-01";
+    $("salary-to").value = today;
     api = async (payload, write = false) => {
       const key = payload.action === "reverse" ? "deleteKey" : "changeKey", v = { ...payload };
       if (write) v[key] = await requestChangeKey(payload.action === "reverse");
