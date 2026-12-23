@@ -1,6 +1,9 @@
-
-#sellers-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center}
-#sellers-list li strong{overflow-wrap:anywhere}
+#sellers-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+#sellers-list li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px 10px;align-items:center;align-content:start;min-width:0;padding:16px}
+#sellers-list li strong{grid-column:2/-1;min-width:0;line-height:1.3;word-break:normal;overflow-wrap:anywhere}
+#sellers-list li button{margin:0;width:100%;padding:8px 12px;white-space:nowrap;font-size:14px}
+#sellers-list li button:first-of-type{grid-column:1/3}
+@media(max-width:380px){#sellers-list li{padding:12px;column-gap:8px}#sellers-list li button{padding-inline:6px;font-size:13px}}
 #add-seller-form{display:flex;flex-wrap:wrap;align-items:end;gap:14px}
 #add-seller-form label{flex:1 1 210px;min-width:0}
 #add-seller-form input,.seller-key-dialog input{box-sizing:border-box;width:100%;font-size:16px}
@@ -10,4 +13,3 @@
 .seller-key-dialog :is(p,h2){margin:0}
 .seller-key-dialog output{overflow-wrap:anywhere;user-select:all;font-size:18px}
 .seller-key-dialog button,#sellers-list button{min-height:44px}
-@media(max-width:600px){#sellers-list li{grid-template-columns:auto 1fr}#sellers-list li button{margin:0;width:100%;padding-inline:10px}}
