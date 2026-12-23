@@ -493,9 +493,9 @@ function initAttendance(call) {
       }
       const note = document.createElement("p");
       note.className = "attendance-scope";
-      const lunch = duration(data.filter((r) => r.seller === name && r.status === "lunch"));
+      const lunch = duration(segments.filter(r=>r.status==="lunch"));
       note.textContent = "Jornada 9:00 a. m. \u2013 6:00 p. m. \xB7 Costa Rica. Hoy se cuenta \xFAnicamente el tiempo transcurrido. Almuerzo registrado: " + hours(lunch) + (lunch > 36e5 ? " \xB7 Exceso: " + hours(lunch - 36e5) : " \xB7 Permitido: 1 h") + ".";
-      card.append(note);
+      if(data.some(r=>r.seller===name&&r.unconfirmed))note.textContent+=" Almuerzo sin cierre registrado. Se muestra hasta el fin de jornada como estimación.";card.append(note);
       const disclosure = document.createElement("details"), summary = document.createElement("summary");
       summary.textContent = "Ver detalles";
       disclosure.append(summary);
@@ -558,6 +558,9 @@ function initAttendance(call) {
     if (!button.contains(e.target)) button.classList.remove("selected");
   });
   $3("attendance-refresh").onclick = load;
+  const refreshVisible=()=>{if(!document.hidden&&panel.getClientRects().length&&!panel.querySelector('details[open]')&&$3("attendance-month").value===new Date(Date.now()-21600000).toISOString().slice(0,7))load()}
+  setInterval(refreshVisible,60000)
+  document.addEventListener('visibilitychange',refreshVisible)
   $3("attendance-month").onchange = load;
   $3("attendance-seller").onchange = render;
 }
@@ -660,6 +663,39 @@ function initAdminShell() {
 
 // outputs/pitstop-owner/dist/sellers-ui.js
 function initSellers({ call }) {
+  const passwordField=document.createElement('label')
+  passwordField.innerHTML='Contraseña de calculadora<input required type="password" autocomplete="new-password" minlength="10" maxlength="128" id="new-seller-password" placeholder="Mínimo 10 caracteres">'
+  document.getElementById('add-seller-button').before(passwordField)
+  const dialog=document.createElement('dialog')
+  dialog.className='seller-key-dialog'
+  dialog.innerHTML='<form><h2></h2><p>Solo para la calculadora. El acceso de administrador se mantiene.</p><label>Nueva contraseña<input type="password" required autocomplete="new-password" minlength="10" maxlength="128" placeholder="Mínimo 10 caracteres"></label><button type="button" data-show>Ver contraseña actual</button><output aria-live="polite"></output><button class="primary">Guardar contraseña</button><button type="button" data-close>Cerrar</button></form>'
+  document.body.append(dialog)
+  const field=dialog.querySelector('input'),output=dialog.querySelector('output')
+  let selected='',timeout,nonce=0
+  dialog.querySelector('[data-close]').onclick=()=>dialog.close()
+  dialog.onclose=()=>{nonce++;field.value='';output.textContent='';clearTimeout(timeout)}
+  async function manage(action){
+    if(busy)return
+    busy=true
+    const id=++nonce
+    clearTimeout(timeout)
+    output.textContent=''
+    try{
+      const {data}=await call('ownerSellers',{action,name:selected,...(action==='password'?{password:field.value}:{})})
+      if(id!==nonce||!dialog.open)return
+      if(action==='reveal'){
+        output.textContent=data.password
+        timeout=setTimeout(()=>output.textContent='',20000)
+      }else{
+        dialog.close()
+        document.getElementById('sellers-state').textContent='Contraseña actualizada. '+selected+' deberá volver a iniciar sesión.'
+      }
+    }catch(e){if(id===nonce)output.textContent=e.message||'No se pudo completar.'}
+    finally{busy=false}
+  }
+  dialog.querySelector('[data-show]').onclick=()=>manage('reveal')
+  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();manage('password')}
+
   const $3 = (id) => document.getElementById(id);
   let busy = false;
   function render(names) {
@@ -688,7 +724,11 @@ function initSellers({ call }) {
           remove.disabled = false;
         }
       };
-      item.append(icon, text, remove);
+      const keyButton=document.createElement('button')
+      keyButton.type='button'
+      keyButton.textContent='Contraseña'
+      keyButton.onclick=()=>{selected=name;dialog.querySelector('h2').textContent='Acceso de '+name;dialog.showModal()}
+      item.append(icon,text,keyButton,remove);
       return item;
     }));
   }
@@ -712,7 +752,7 @@ function initSellers({ call }) {
     busy = true;
     $3("add-seller-button").disabled = true;
     try {
-      const { data } = await call("ownerSellers", { action: "add", name: $3("new-seller-name").value });
+      const { data } = await call("ownerSellers", { action: "add", password: $3("new-seller-password").value, name: $3("new-seller-name").value });
       render(data.names);
       $3("add-seller-form").reset();
       $3("sellers-state").textContent = "Vendedor agregado. Ya est\xE1 disponible al abrir o recargar la calculadora.";

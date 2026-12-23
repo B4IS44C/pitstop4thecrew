@@ -1,0 +1,13 @@
+
+#sellers-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center}
+#sellers-list li strong{overflow-wrap:anywhere}
+#add-seller-form{display:flex;flex-wrap:wrap;align-items:end;gap:14px}
+#add-seller-form label{flex:1 1 210px;min-width:0}
+#add-seller-form input,.seller-key-dialog input{box-sizing:border-box;width:100%;font-size:16px}
+.seller-key-dialog{background:#142133;color:#fff;border:1px solid #38465b;border-radius:18px;width:min(420px,92vw);padding:22px;box-sizing:border-box}
+.seller-key-dialog::backdrop{background:#000a}
+.seller-key-dialog form,.seller-key-dialog label{display:grid;min-width:0;gap:12px}
+.seller-key-dialog :is(p,h2){margin:0}
+.seller-key-dialog output{overflow-wrap:anywhere;user-select:all;font-size:18px}
+.seller-key-dialog button,#sellers-list button{min-height:44px}
+@media(max-width:600px){#sellers-list li{grid-template-columns:auto 1fr}#sellers-list li button{margin:0;width:100%;padding-inline:10px}}
